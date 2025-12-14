@@ -10,7 +10,7 @@ import (
 
 const port = ":42069"
 
-func main() {	
+func main() {
 
 	listener, err := net.Listen("tcp", port)
 	if err != nil {
