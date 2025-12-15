@@ -2,10 +2,9 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"log"
 	"net"
-	"strings"
+	"tcp2http/internal/request"
 )
 
 const port = ":42069"
@@ -27,59 +26,19 @@ func main() {
 			log.Fatal(err)
 		}
 
-		fmt.Println("A connection has been accepted!")
-
-		lines := getLinesChannel(conn)
-		for line := range lines {
-			fmt.Println("read: ", line)
+		//fmt.Println("A connection has been accepted!")
+		req, err := request.RequestFromReader(conn)
+		if err != nil {
+			fmt.Println("Error parsing request:", err)
+		} else {
+			fmt.Printf("Request line:\n - Method: %s\n - Target: %s\n - Version: %s\n",
+				req.RequestLine.Method,
+				req.RequestLine.RequestTarget,
+				req.RequestLine.HttpVersion)
 		}
+		
 		conn.Close()
-		fmt.Println("Connection to ", conn.RemoteAddr(), "closed")
+		//fmt.Println("Connection to ", conn.RemoteAddr(), "closed")
 
 	}
-
-}
-
-func getLinesChannel(f io.ReadCloser) <-chan string {
-
-	ch := make(chan string)
-	var currentLine string
-
-	go func() {
-		defer close(ch)
-		defer f.Close()
-
-		for {
-
-			// Read
-			buf := make([]byte, 8)
-			bytes, err := f.Read(buf)
-
-			currentLine += string(buf[:bytes])
-			parts := strings.Split(currentLine, "\n")
-
-			for _, p := range parts[:len(parts)-1] {
-				ch <- p
-			}
-
-			currentLine = parts[len(parts)-1]
-
-			if err != nil {
-				if err == io.EOF {
-					// Print any remaining partial line
-					if len(currentLine) > 0 {
-						ch <- currentLine
-					}
-					// End of file reached
-					break
-				}
-				// Handle any other non-EOF error
-				log.Fatal(err)
-			}
-		}
-
-	}()
-
-	return ch
-
 }
