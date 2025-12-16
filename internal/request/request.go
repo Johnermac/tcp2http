@@ -11,7 +11,7 @@ import (
 
 type Request struct {
 	RequestLine RequestLine
-	State 			int
+	State       int
 }
 
 type RequestLine struct {
@@ -44,7 +44,7 @@ func (r *Request) parse(data []byte) (int, error) {
 	if r.State == stateDone {
 		// No further parsing needed
 		return 0, errors.New("error: trying to read data in a done state")
-	}	
+	}
 
 	return 0, errors.New("error: unknown state")
 }
@@ -55,7 +55,7 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 	readToIndex := 0
 
 	req := &Request{
-			State: stateInitialized, 
+		State: stateInitialized,
 	}
 
 	for req.State != stateDone {
@@ -73,19 +73,19 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 			}
 			return nil, err
 		}
-		readToIndex += n		
+		readToIndex += n
 
 		bytesConsumed, err := req.parse(buf[:readToIndex])
 		if err != nil {
-				return nil, err
+			return nil, err
 		}
 
 		if bytesConsumed > 0 {
-				copy(buf, buf[bytesConsumed:readToIndex])
-				readToIndex -= bytesConsumed
+			copy(buf, buf[bytesConsumed:readToIndex])
+			readToIndex -= bytesConsumed
 		}
-	}	
-	return req, nil	
+	}
+	return req, nil
 }
 
 func parseRequestLine(data []byte) (*RequestLine, int, error) {

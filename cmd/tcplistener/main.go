@@ -36,7 +36,7 @@ func main() {
 				req.RequestLine.RequestTarget,
 				req.RequestLine.HttpVersion)
 		}
-		
+
 		conn.Close()
 		//fmt.Println("Connection to ", conn.RemoteAddr(), "closed")
 
