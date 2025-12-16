@@ -88,11 +88,6 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 	return req, nil	
 }
 
- 
-
-	
-
-
 func parseRequestLine(data []byte) (*RequestLine, int, error) {
 	crlf := []byte{'\r', '\n'}
 	index := bytes.Index(data, crlf)
