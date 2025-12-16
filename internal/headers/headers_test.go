@@ -78,5 +78,28 @@ func TestHeadersParse(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, 0, n)
 	assert.False(t, done)
-}
 
+	// Test: Repeated headers are combined with commas
+	headers = NewHeaders()
+	data = []byte(
+		"Set-Person: lane-loves-go\r\n" +
+			"Set-Person: prime-loves-zig\r\n" +
+			"Set-Person: tj-loves-ocaml\r\n" +
+			"\r\n",
+	)
+	total := 0
+	for {
+		n, done, err := headers.Parse(data[total:])
+		require.NoError(t, err)
+		total += n
+		if done {
+			break
+		}
+	}
+	assert.Equal(
+		t,
+		"lane-loves-go, prime-loves-zig, tj-loves-ocaml",
+		headers["set-person"],
+	)
+
+}
