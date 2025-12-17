@@ -6,12 +6,15 @@ import (
 	"io"
 	"strings"
 
+	"tcp2http/internal/headers"
+
 	"github.com/pingcap/errors"
 )
 
 type Request struct {
 	RequestLine RequestLine
 	State       int
+	Headers     headers.Headers
 }
 
 type RequestLine struct {
@@ -22,7 +25,8 @@ type RequestLine struct {
 
 const (
 	stateInitialized = iota
-	stateDone
+	requestStateDone
+	requestStateParsingHeaders
 )
 
 const bufferSize = 8
@@ -37,11 +41,35 @@ func (r *Request) parse(data []byte) (int, error) {
 			return 0, nil
 		}
 		r.RequestLine = *requestLine
-		r.State = stateDone
+		r.State = requestStateParsingHeaders
 		return bytesConsumed, nil
 	}
 
-	if r.State == stateDone {
+	if r.State == requestStateParsingHeaders {
+		if r.Headers == nil {
+			r.Headers = headers.NewHeaders()
+		}
+
+		totalBytesConsumed := 0
+		for {
+			n, done, err := r.Headers.Parse(data[totalBytesConsumed:])
+			if err != nil {
+				return 0, err
+			}
+			totalBytesConsumed += n
+			if done {
+				break
+			}
+			if n == 0 {
+				// Need more data
+				return totalBytesConsumed, nil
+			}
+		}
+		r.State = requestStateDone
+		return totalBytesConsumed, nil
+	}
+
+	if r.State == requestStateDone {
 		// No further parsing needed
 		return 0, errors.New("error: trying to read data in a done state")
 	}
@@ -58,7 +86,7 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 		State: stateInitialized,
 	}
 
-	for req.State != stateDone {
+	for req.State != requestStateDone {
 		if readToIndex >= len(buf) {
 			newBuf := make([]byte, len(buf)*2)
 			copy(newBuf, buf)

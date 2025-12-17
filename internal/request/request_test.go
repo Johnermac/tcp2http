@@ -103,4 +103,55 @@ func TestRequestLineParse(t *testing.T) {
 	require.Nil(t, r)
 	assert.Contains(t, err.Error(), "unsupported method: /")
 
+	// Test: Standard Headers
+	reader = &chunkReader{
+		data:            "GET / HTTP/1.1\r\nHost: localhost:42069\r\nUser-Agent: curl/7.81.0\r\nAccept: */*\r\n\r\n",
+		numBytesPerRead: 3,
+	}
+	r, err = RequestFromReader(reader)
+	require.NoError(t, err)
+	require.NotNil(t, r)
+	assert.Equal(t, "localhost:42069", r.Headers["host"])
+	assert.Equal(t, "curl/7.81.0", r.Headers["user-agent"])
+	assert.Equal(t, "*/*", r.Headers["accept"])
+
+	// Test: Malformed Header
+	reader = &chunkReader{
+		data:            "GET / HTTP/1.1\r\nHost localhost:42069\r\n\r\n",
+		numBytesPerRead: 3,
+	}
+	r, err = RequestFromReader(reader)
+	require.Error(t, err)
+	require.Nil(t, r)
+	assert.Contains(t, err.Error(), "malformed header: invalid characters in field-name")
+
+	// Test: Multiple Headers with same key
+	reader = &chunkReader{
+		data: "GET / HTTP/1.1\r\n" +
+			"Set-Cookie: id=123\r\n" +
+			"Set-Cookie: token=abc\r\n" +
+			"\r\n",
+		numBytesPerRead: 4,
+	}
+	r, err = RequestFromReader(reader)
+	require.NoError(t, err)
+	require.NotNil(t, r)
+	assert.Equal(t, "id=123, token=abc", r.Headers["set-cookie"])
+
+	// Test: Multiple Headers with same key and more entries
+	reader = &chunkReader{
+		data: "GET / HTTP/1.1\r\n" +
+			"Set-Cookie: id=123\r\n" +
+			"Set-Cookie: token=abc\r\n" +
+		  "Set-Person: lane-loves-go\r\n" +
+			"Set-Person: prime-loves-zig\r\n" +
+			"Set-Person: tj-loves-ocaml\r\n" +
+			"\r\n",	
+		numBytesPerRead: 5,
+	}
+	r, err = RequestFromReader(reader)
+	require.NoError(t, err)
+	require.NotNil(t, r)
+	assert.Equal(t, "id=123, token=abc", r.Headers["set-cookie"])
+	assert.Equal(t, "lane-loves-go, prime-loves-zig, tj-loves-ocaml", r.Headers["set-person"])
 }

@@ -35,6 +35,10 @@ func main() {
 				req.RequestLine.Method,
 				req.RequestLine.RequestTarget,
 				req.RequestLine.HttpVersion)
+			fmt.Println("Headers:")
+			for k, v := range req.Headers {
+				fmt.Printf(" - %s: %s\n", k, v)
+			}
 		}
 
 		conn.Close()
