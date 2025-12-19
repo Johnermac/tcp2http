@@ -183,11 +183,10 @@ func TestRequestLineParse(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "incomplete request")
 
-
 	// "/coffee HTTP/1.1\r\n..."
 	reader = &chunkReader{
-			data:            "/coffee HTTP/1.1\r\nHost: ...",
-			numBytesPerRead: 3,
+		data:            "/coffee HTTP/1.1\r\nHost: ...",
+		numBytesPerRead: 3,
 	}
 	r, err = RequestFromReader(reader)
 	require.Error(t, err)
@@ -207,6 +206,5 @@ func TestRequestLineParse(t *testing.T) {
 	require.Nil(t, r)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "body longer than Content-Length")
-
 
 }

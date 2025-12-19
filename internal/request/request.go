@@ -39,16 +39,14 @@ const (
 const bufferSize = 8
 
 func RequestFromReader(reader io.Reader) (*Request, error) {
-	
+
 	buf := make([]byte, bufferSize)
 	readToIndex := 0
 
 	r := &Request{
-		State: requestStateInitialized,
+		State:   requestStateInitialized,
 		Headers: headers.NewHeaders(),
 	}
-
-	
 
 	for r.State != requestStateDone {
 		if readToIndex >= len(buf) {
@@ -99,7 +97,6 @@ func RequestFromReader(reader io.Reader) (*Request, error) {
 }
 
 func (r *Request) parse(data []byte) (int, error) {
-	
 
 	total := 0
 	for r.State != requestStateDone {
@@ -116,7 +113,7 @@ func (r *Request) parse(data []byte) (int, error) {
 }
 
 func parseRequestLine(data []byte) (*RequestLine, int, error) {
-	
+
 	crlf := []byte{'\r', '\n'}
 	index := bytes.Index(data, crlf)
 	if index == -1 {
@@ -160,10 +157,10 @@ func parseRequestLine(data []byte) (*RequestLine, int, error) {
 }
 
 func (r *Request) parseSingle(data []byte) (int, error) {
-	
+
 	switch r.State {
 	case requestStateInitialized:
-		
+
 		requestLine, bytesConsumed, err := parseRequestLine(data)
 		if err != nil {
 			return 0, err
@@ -175,7 +172,7 @@ func (r *Request) parseSingle(data []byte) (int, error) {
 		r.State = requestStateParsingHeaders
 		return bytesConsumed, nil
 	case requestStateParsingHeaders:
-		
+
 		if r.Headers == nil {
 			r.Headers = headers.NewHeaders()
 		}
@@ -200,25 +197,25 @@ func (r *Request) parseSingle(data []byte) (int, error) {
 		if contentLengthStr, ok := r.Headers.Get("content-length"); ok {
 
 			// Content-Length parsing (MANDATORY)
-				cl, err := strconv.Atoi(contentLengthStr)
-				if err != nil || cl < 0 {
-					return 0, errors.New("invalid Content-Length")
-				}
-				r.ContentLen = cl
+			cl, err := strconv.Atoi(contentLengthStr)
+			if err != nil || cl < 0 {
+				return 0, errors.New("invalid Content-Length")
+			}
+			r.ContentLen = cl
 
-        if r.ContentLen > 0 {
-            r.Body = make([]byte, 0, r.ContentLen)
-            r.State = requestStateParsingBody
-            return totalBytesConsumed, nil
-        }
-        // Content-Length == 0 → no body
-    }
-    // either no header or length == 0
-    r.State = requestStateDone
-    return totalBytesConsumed, nil
+			if r.ContentLen > 0 {
+				r.Body = make([]byte, 0, r.ContentLen)
+				r.State = requestStateParsingBody
+				return totalBytesConsumed, nil
+			}
+			// Content-Length == 0 → no body
+		}
+		// either no header or length == 0
+		r.State = requestStateDone
+		return totalBytesConsumed, nil
 
 	case requestStateParsingBody:
-		
+
 		// Check for Content-Length header to determine if we need to read a body
 
 		if r.ContentLen > 0 {
@@ -249,8 +246,8 @@ func (r *Request) parseSingle(data []byte) (int, error) {
 
 			return toCopy, nil
 		}
-	case requestStateDone:		
-			return 0, nil
+	case requestStateDone:
+		return 0, nil
 	default:
 		return 0, fmt.Errorf("unknown state: %d", r.State)
 	}

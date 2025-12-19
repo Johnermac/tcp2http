@@ -19,7 +19,7 @@ const allowedHeaderPattern = `^[A-Za-z0-9!#$%&'*+-.^_` + "`" + `|~]+$`
 var headerKeyRegex = regexp.MustCompile(allowedHeaderPattern)
 
 func (h Headers) Parse(data []byte) (n int, done bool, err error) {
-	
+
 	if bytes.HasPrefix(data, []byte("\r\n")) {
 		return 2, true, nil
 	}
