@@ -39,6 +39,7 @@ func main() {
 			for k, v := range req.Headers {
 				fmt.Printf(" - %s: %s\n", k, v)
 			}
+			fmt.Println("Body:", string(req.Body))
 		}
 
 		conn.Close()

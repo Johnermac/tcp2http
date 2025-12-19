@@ -143,10 +143,10 @@ func TestRequestLineParse(t *testing.T) {
 		data: "GET / HTTP/1.1\r\n" +
 			"Set-Cookie: id=123\r\n" +
 			"Set-Cookie: token=abc\r\n" +
-		  "Set-Person: lane-loves-go\r\n" +
+			"Set-Person: lane-loves-go\r\n" +
 			"Set-Person: prime-loves-zig\r\n" +
 			"Set-Person: tj-loves-ocaml\r\n" +
-			"\r\n",	
+			"\r\n",
 		numBytesPerRead: 5,
 	}
 	r, err = RequestFromReader(reader)
@@ -154,4 +154,59 @@ func TestRequestLineParse(t *testing.T) {
 	require.NotNil(t, r)
 	assert.Equal(t, "id=123, token=abc", r.Headers["set-cookie"])
 	assert.Equal(t, "lane-loves-go, prime-loves-zig, tj-loves-ocaml", r.Headers["set-person"])
+
+	// Test: Standard Body
+	reader = &chunkReader{
+		data: "POST /submit HTTP/1.1\r\n" +
+			"Host: localhost:42069\r\n" +
+			"Content-Length: 13\r\n" +
+			"\r\n" +
+			"hello world!\n",
+		numBytesPerRead: 3,
+	}
+	r, err = RequestFromReader(reader)
+	require.NoError(t, err)
+	require.NotNil(t, r)
+	assert.Equal(t, "hello world!\n", string(r.Body))
+
+	// Test: Body shorter than reported content length
+	reader = &chunkReader{
+		data: "POST /submit HTTP/1.1\r\n" +
+			"Host: localhost:42069\r\n" +
+			"Content-Length: 20\r\n" +
+			"\r\n" +
+			"partial content",
+		numBytesPerRead: 3,
+	}
+	r, err = RequestFromReader(reader)
+	require.Nil(t, r)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "incomplete request")
+
+
+	// "/coffee HTTP/1.1\r\n..."
+	reader = &chunkReader{
+			data:            "/coffee HTTP/1.1\r\nHost: ...",
+			numBytesPerRead: 3,
+	}
+	r, err = RequestFromReader(reader)
+	require.Error(t, err)
+	require.Nil(t, r)
+	assert.Contains(t, err.Error(), "invalid request line: /coffee HTTP/1.1")
+
+	// Test: Body longer than reported content length
+	reader = &chunkReader{
+		data: "POST /submit HTTP/1.1\r\n" +
+			"Host: localhost:42069\r\n" +
+			"Content-Length: 10\r\n" +
+			"\r\n" +
+			"this body is definitely longer than ten bytes",
+		numBytesPerRead: 4,
+	}
+	r, err = RequestFromReader(reader)
+	require.Nil(t, r)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "body longer than Content-Length")
+
+
 }
