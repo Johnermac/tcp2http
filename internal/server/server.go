@@ -5,6 +5,7 @@ import (
 	"log"
 	"net"
 	"sync/atomic"
+	"tcp2http/internal/response"
 )
 
 type Server struct {
@@ -57,12 +58,19 @@ func (s *Server) listen() error {
 
 func (s *Server) handle(conn net.Conn) error {
 	defer conn.Close()
-	message := []byte("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 13\r\n\r\nHello World!")
-	n, err := conn.Write(message)
+	err := response.WriteStatusLine(conn, response.StatusOK)
 	if err != nil {
-		fmt.Printf("Error writing to connection: %v\n", err)
+		fmt.Printf("Error writing the Status Line: %v\n", err)
 		return err
 	}
-	fmt.Printf("Sent %d bytes to the client\n", n)
+
+	h := response.GetDefaultHeaders(0)
+
+	err = response.WriteHeaders(conn, h)
+	if err != nil {
+		fmt.Printf("Error writing headers: %v\n", err)
+		return err
+	}
+
 	return nil
 }
