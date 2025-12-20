@@ -1,19 +1,32 @@
 package server
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"sync/atomic"
+	"tcp2http/internal/request"
 	"tcp2http/internal/response"
 )
 
 type Server struct {
 	State    atomic.Bool
 	listener net.Listener
+	handler  Handler
 }
 
-func Serve(port int) (*Server, error) {
+type Handler func(w io.Writer, req *request.Request) *HandlerError
+
+type HandlerError struct {
+	StatusCode response.StatusCode
+	Message    string
+}
+
+const bufferSize = 8
+
+func Serve(port int, h Handler) (*Server, error) {
 
 	l, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
@@ -22,6 +35,7 @@ func Serve(port int) (*Server, error) {
 
 	s := &Server{
 		listener: l,
+		handler:  h,
 	}
 
 	s.State.Store(true)
@@ -58,19 +72,58 @@ func (s *Server) listen() error {
 
 func (s *Server) handle(conn net.Conn) error {
 	defer conn.Close()
-	err := response.WriteStatusLine(conn, response.StatusOK)
+
+	r, err := request.RequestFromReader(conn)
+
 	if err != nil {
-		fmt.Printf("Error writing the Status Line: %v\n", err)
 		return err
 	}
 
-	h := response.GetDefaultHeaders(0)
+	buf := &bytes.Buffer{}
 
-	err = response.WriteHeaders(conn, h)
-	if err != nil {
-		fmt.Printf("Error writing headers: %v\n", err)
-		return err
+	he := s.handler(buf, r)
+
+	if he != nil {
+		writeError(conn, he)
+	} else {
+		writeSuccess(conn, buf, response.StatusOK)
 	}
 
 	return nil
+}
+
+func writeError(w io.Writer, he *HandlerError) error {
+	err := response.WriteStatusLine(w, he.StatusCode)
+	if err != nil {
+		return err
+	}
+
+	h := response.GetDefaultHeaders(len(he.Message))
+
+	err = response.WriteHeaders(w, h)
+	if err != nil {
+		return err
+	}
+
+	_, err = fmt.Fprintf(w, he.Message)
+
+	return err
+}
+
+func writeSuccess(w io.Writer, b *bytes.Buffer, r response.StatusCode) error {
+	err := response.WriteStatusLine(w, r)
+	if err != nil {
+		return err
+	}
+
+	h := response.GetDefaultHeaders(b.Len())
+
+	err = response.WriteHeaders(w, h)
+	if err != nil {
+		return err
+	}
+
+	_, err = b.WriteTo(w)
+
+	return err
 }

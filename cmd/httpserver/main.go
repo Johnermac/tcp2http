@@ -1,17 +1,22 @@
 package main
 
 import (
+	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
+	"tcp2http/internal/request"
+	"tcp2http/internal/response"
 	"tcp2http/internal/server"
 )
 
 const port = 42069
 
 func main() {
-	server, err := server.Serve(port)
+
+	server, err := server.Serve(port, handler)
 	if err != nil {
 		log.Fatalf("Error starting server: %v", err)
 	}
@@ -22,4 +27,24 @@ func main() {
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	<-sigChan
 	log.Println("Server gracefully stopped")
+}
+
+func handler(w io.Writer, req *request.Request) *server.HandlerError {
+
+	path := req.RequestLine.RequestTarget
+	switch path {
+	case "/yourproblem":
+		return &server.HandlerError{
+			StatusCode: response.StatusBadRequest,
+			Message:    "Your problem is not my problem\n",
+		}
+	case "/myproblem":
+		return &server.HandlerError{
+			StatusCode: response.StatusInternalServerError,
+			Message:    "Woopsie, my bad\n",
+		}
+	default:
+		fmt.Fprintf(w, "All good, frfr\n")
+		return nil
+	}
 }
