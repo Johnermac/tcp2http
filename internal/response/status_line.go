@@ -2,7 +2,6 @@ package response
 
 import (
 	"fmt"
-	"io"
 )
 
 type StatusCode int
@@ -13,7 +12,10 @@ const (
 	StatusInternalServerError StatusCode = 500
 )
 
-func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
+func (w *Writer) WriteStatusLine(statusCode StatusCode) error {
+	if w.writerState != writerStateStatusLine {
+		return fmt.Errorf("cannot write status line in state %d", w.writerState)
+	}
 	var reasonPhrase string
 	switch statusCode {
 	case StatusOK:
@@ -25,6 +27,7 @@ func WriteStatusLine(w io.Writer, statusCode StatusCode) error {
 	default:
 		reasonPhrase = ""
 	}
-	_, err := fmt.Fprintf(w, "HTTP/1.1 %d %s\r\n", statusCode, reasonPhrase)
+	_, err := fmt.Fprintf(w.writer, "HTTP/1.1 %d %s\r\n", statusCode, reasonPhrase)
+	w.writerState = writerStateHeaders
 	return err
 }

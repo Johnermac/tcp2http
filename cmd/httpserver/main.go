@@ -1,8 +1,6 @@
 package main
 
 import (
-	"fmt"
-	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -29,22 +27,52 @@ func main() {
 	log.Println("Server gracefully stopped")
 }
 
-func handler(w io.Writer, req *request.Request) *server.HandlerError {
+func handler(w *response.Writer, req *request.Request) {
 
 	path := req.RequestLine.RequestTarget
+	messageHTML := getMessageBody(path)
+	body := []byte(messageHTML)
+
 	switch path {
 	case "/yourproblem":
-		return &server.HandlerError{
-			StatusCode: response.StatusBadRequest,
-			Message:    "Your problem is not my problem\n",
-		}
+		response.HandlerHelperResponse(w, response.StatusBadRequest, body)
 	case "/myproblem":
-		return &server.HandlerError{
-			StatusCode: response.StatusInternalServerError,
-			Message:    "Woopsie, my bad\n",
-		}
+		response.HandlerHelperResponse(w, response.StatusInternalServerError, body)
 	default:
-		fmt.Fprintf(w, "All good, frfr\n")
-		return nil
+		response.HandlerHelperResponse(w, response.StatusOK, body)
+	}
+}
+
+func getMessageBody(path string) string {
+	if path == "/yourproblem" {
+		return `<html>
+  <head>
+    <title>400 Bad Request</title>
+  </head>
+  <body>
+    <h1>Bad Request</h1>
+    <p>Your request honestly kinda sucked.</p>
+  </body>
+</html>`
+	} else if path == "/myproblem" {
+		return `<html>
+  <head>
+    <title>500 Internal Server Error</title>
+  </head>
+  <body>
+    <h1>Internal Server Error</h1>
+    <p>Okay, you know what? This one is on me.</p>
+  </body>
+</html>`
+	} else {
+		return `<html>
+  <head>
+    <title>200 OK</title>
+  </head>
+  <body>
+    <h1>Success!</h1>
+    <p>Your request was an absolute banger.</p>
+  </body>
+</html>`
 	}
 }
