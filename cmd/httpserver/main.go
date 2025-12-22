@@ -1,9 +1,12 @@
 package main
 
 import (
+	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"tcp2http/internal/request"
 	"tcp2http/internal/response"
@@ -33,11 +36,56 @@ func handler(w *response.Writer, req *request.Request) {
 	messageHTML := getMessageBody(path)
 	body := []byte(messageHTML)
 
-	switch path {
-	case "/yourproblem":
+	switch {
+	case path == "/yourproblem":
 		response.HandlerHelperResponse(w, response.StatusBadRequest, body)
-	case "/myproblem":
+	case path == "/myproblem":
 		response.HandlerHelperResponse(w, response.StatusInternalServerError, body)
+	case strings.HasPrefix(path, "/httpbin/"):
+
+		rest, _ := strings.CutPrefix(path, "/httpbin/")
+
+		resp, err := http.Get("https://httpbin.org/" + rest)
+		if err != nil {
+			log.Fatalf("GET error: %v", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			log.Fatalf("Status error: %v", resp.StatusCode)
+		}
+
+		w.WriteStatusLine((response.StatusCode(resp.StatusCode)))
+		headers := response.GetDefaultHeaders(0)
+		for k, values := range resp.Header {
+			if len(values) == 0 {
+				continue
+			}
+			headers.Set(k, values[0])
+		}
+		headers.Del("Content-Length")
+		headers.Set("Transfer-Encoding", "chunked")
+		w.WriteHeaders(headers)
+
+		buf := make([]byte, 1024)
+
+		for {
+			n, err := resp.Body.Read(buf)
+			if n > 0 {
+				if _, writeErr := w.WriteChunkedBody(buf[:n]); writeErr != nil {
+					return
+				}
+			}
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				// handle error
+				return
+			}
+		}
+		_, _ = w.WriteChunkedBodyDone()
+
 	default:
 		response.HandlerHelperResponse(w, response.StatusOK, body)
 	}

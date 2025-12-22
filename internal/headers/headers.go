@@ -10,13 +10,13 @@ import (
 
 type Headers map[string]string
 
-func NewHeaders() Headers {
-	return Headers{}
-}
-
 const allowedHeaderPattern = `^[A-Za-z0-9!#$%&'*+-.^_` + "`" + `|~]+$`
 
 var headerKeyRegex = regexp.MustCompile(allowedHeaderPattern)
+
+func NewHeaders() Headers {
+	return Headers{}
+}
 
 func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 
@@ -81,4 +81,16 @@ func (h Headers) Set(key, value string) {
 func (h Headers) Get(key string) (string, bool) {
 	value, ok := h[strings.ToLower(key)]
 	return value, ok
+}
+
+func (h Headers) Del(key string) (string, bool) {
+	k := strings.ToLower(key)
+
+	value, ok := h[k]
+	if !ok {
+		return "", false
+	}
+
+	delete(h, k)
+	return value, true
 }
