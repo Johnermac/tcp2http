@@ -75,16 +75,17 @@ func (h Headers) Parse(data []byte) (n int, done bool, err error) {
 }
 
 func (h Headers) Set(key, value string) {
-	h[strings.ToLower(key)] = value
+	//h[strings.ToLower(key)] = value
+	h[key] = value
 }
 
 func (h Headers) Get(key string) (string, bool) {
-	value, ok := h[strings.ToLower(key)]
+	value, ok := h[key]
 	return value, ok
 }
 
 func (h Headers) Del(key string) (string, bool) {
-	k := strings.ToLower(key)
+	k := key
 
 	value, ok := h[k]
 	if !ok {

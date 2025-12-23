@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/sha256"
 	"io"
 	"log"
 	"net/http"
@@ -65,16 +66,25 @@ func handler(w *response.Writer, req *request.Request) {
 		}
 		headers.Del("Content-Length")
 		headers.Set("Transfer-Encoding", "chunked")
+
+		// Trailer
+		headers.Set("Trailer", "X-Content-SHA256, X-Content-Length")
+
 		w.WriteHeaders(headers)
 
 		buf := make([]byte, 1024)
+		hasher := sha256.New()
+
+		size := 0
 
 		for {
 			n, err := resp.Body.Read(buf)
 			if n > 0 {
+				hasher.Write(buf[:n])
 				if _, writeErr := w.WriteChunkedBody(buf[:n]); writeErr != nil {
 					return
 				}
+				size += n
 			}
 			if err == io.EOF {
 				break
@@ -84,7 +94,11 @@ func handler(w *response.Writer, req *request.Request) {
 				return
 			}
 		}
+
 		_, _ = w.WriteChunkedBodyDone()
+		sum := hasher.Sum(nil)
+
+		w.WriteTrailers(sum, size)
 
 	default:
 		response.HandlerHelperResponse(w, response.StatusOK, body)
