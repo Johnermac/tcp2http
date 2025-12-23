@@ -43,66 +43,87 @@ func handler(w *response.Writer, req *request.Request) {
 	case path == "/myproblem":
 		response.HandlerHelperResponse(w, response.StatusInternalServerError, body)
 	case strings.HasPrefix(path, "/httpbin/"):
-
-		rest, _ := strings.CutPrefix(path, "/httpbin/")
-
-		resp, err := http.Get("https://httpbin.org/" + rest)
-		if err != nil {
-			log.Fatalf("GET error: %v", err)
-		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != http.StatusOK {
-			log.Fatalf("Status error: %v", resp.StatusCode)
-		}
-
-		w.WriteStatusLine((response.StatusCode(resp.StatusCode)))
-		headers := response.GetDefaultHeaders(0)
-		for k, values := range resp.Header {
-			if len(values) == 0 {
-				continue
-			}
-			headers.Set(k, values[0])
-		}
-		headers.Del("Content-Length")
-		headers.Set("Transfer-Encoding", "chunked")
-
-		// Trailer
-		headers.Set("Trailer", "X-Content-SHA256, X-Content-Length")
-
-		w.WriteHeaders(headers)
-
-		buf := make([]byte, 1024)
-		hasher := sha256.New()
-
-		size := 0
-
-		for {
-			n, err := resp.Body.Read(buf)
-			if n > 0 {
-				hasher.Write(buf[:n])
-				if _, writeErr := w.WriteChunkedBody(buf[:n]); writeErr != nil {
-					return
-				}
-				size += n
-			}
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				// handle error
-				return
-			}
-		}
-
-		_, _ = w.WriteChunkedBodyDone()
-		sum := hasher.Sum(nil)
-
-		w.WriteTrailers(sum, size)
-
+		httpbinHandler(w, req.RequestLine)
+	case path == "/video":
+		videoHandler(w)
 	default:
 		response.HandlerHelperResponse(w, response.StatusOK, body)
 	}
+}
+
+func videoHandler(w *response.Writer) {
+	data, err := os.ReadFile("assets/vim.mp4")
+	if err != nil {
+		log.Fatal(err)
+	}
+	w.WriteStatusLine(response.StatusOK)
+	headers := response.GetDefaultHeaders(len(data))
+	headers.Set("Content-Type", "video/mp4")
+	w.WriteHeaders(headers)
+
+	_, writeErr := w.WriteBody(data)
+	if writeErr != nil {
+		return
+	}
+
+}
+
+func httpbinHandler(w *response.Writer, path request.RequestLine) {
+	rest, _ := strings.CutPrefix(path.RequestTarget, "/httpbin/")
+
+	resp, err := http.Get("https://httpbin.org/" + rest)
+	if err != nil {
+		log.Fatalf("GET error: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		log.Fatalf("Status error: %v", resp.StatusCode)
+	}
+
+	w.WriteStatusLine((response.StatusCode(resp.StatusCode)))
+	headers := response.GetDefaultHeaders(0)
+	for k, values := range resp.Header {
+		if len(values) == 0 {
+			continue
+		}
+		headers.Set(k, values[0])
+	}
+	headers.Del("Content-Length")
+	headers.Set("Transfer-Encoding", "chunked")
+
+	// Trailer
+	headers.Set("Trailer", "X-Content-SHA256, X-Content-Length")
+
+	w.WriteHeaders(headers)
+
+	buf := make([]byte, 1024)
+	hasher := sha256.New()
+
+	size := 0
+
+	for {
+		n, err := resp.Body.Read(buf)
+		if n > 0 {
+			hasher.Write(buf[:n])
+			if _, writeErr := w.WriteChunkedBody(buf[:n]); writeErr != nil {
+				return
+			}
+			size += n
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			// handle error
+			return
+		}
+	}
+
+	_, _ = w.WriteChunkedBodyDone()
+	sum := hasher.Sum(nil)
+
+	w.WriteTrailers(sum, size)
 }
 
 func getMessageBody(path string) string {
